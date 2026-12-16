@@ -45,6 +45,20 @@ def finite_number(value):
     return number if math.isfinite(number) else None
 
 
+def safe_error_category(exc: Exception) -> str:
+    """Classify FinLab failures without printing request details or credentials."""
+    message = str(exc).lower()
+    if any(term in message for term in ("401", "403", "unauthorized", "token expired", "login failed")):
+        return "authentication"
+    if "quota" in message or "limit exceeded" in message:
+        return "quota"
+    if any(term in message for term in ("timeout", "connection", "network", "name resolution")):
+        return "network"
+    if "download fail" in message or "empty dataframe" in message:
+        return "dataset unavailable"
+    return "request failed"
+
+
 def date_key(value) -> str:
     return value.strftime("%Y%m%d") if hasattr(value, "strftime") else str(value)[:10].replace("-", "")
 
@@ -78,17 +92,18 @@ def main() -> int:
     today = datetime.now(ZoneInfo("Asia/Taipei")).date()
     start = today - timedelta(days=14)
     frames = {}
-    try:
-        for field, dataset in DATASETS.items():
+    for field, dataset in DATASETS.items():
+        try:
             frames[field] = data.get(
                 dataset,
                 start=start.isoformat(),
                 end=today.isoformat(),
                 lazy=False,
             )
-    except Exception as exc:
-        # Exception messages can contain request context; print only the type.
-        return fail(f"FinLab download failed ({type(exc).__name__}); no snapshot was written.")
+        except Exception as exc:
+            # Never print the exception text: some client errors include request context.
+            category = safe_error_category(exc)
+            return fail(f"FinLab download failed for {field} ({category}); no snapshot was written.")
 
     date_sets = [set(date_key(index) for index in frame.index) for frame in frames.values()]
     common_dates = set.intersection(*date_sets) if date_sets else set()

@@ -1,0 +1,51 @@
+name: Daily FinLab snapshot
+
+on:
+  schedule:
+    # 23:15 Asia/Taipei. FinLab's daily institutional data is finalized later
+    # than the first after-close price update.
+    - cron: '15 15 * * 1-5'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/build-finlab-snapshot.py'
+      - '.github/workflows/finlab-snapshot.yml'
+      - 'public/mapping.json'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-finlab-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install FinLab
+        run: python -m pip install "finlab>=2.2.15"
+      - name: Build daily FinLab snapshot
+        env:
+          FINLAB_REFRESH_TOKEN: ${{ secrets.FINLAB_REFRESH_TOKEN }}
+          FINLAB_SESSION_ID: ${{ secrets.FINLAB_SESSION_ID }}
+          FINLAB_API_KEY: ${{ secrets.FINLAB_API_KEY }}
+        run: python scripts/build-finlab-snapshot.py
+      - name: Commit updated snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/finlab-snapshot.json
+          if git diff --cached --quiet; then
+            echo "FinLab snapshot is unchanged."
+            exit 0
+          fi
+          git commit -m "Update daily FinLab snapshot"
+          git push origin HEAD:main

@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-11",
+  "source": "Publicly circulated Goldman CTA map, cited by RankAlpha",
+  "sourceUrl": "https://market.rankalpha.io/?utm_source=chatgpt.com#cta-positioning",
+  "officialFeed": false,
+  "levels": [
+    { "term": "短期", "value": 7489 },
+    { "term": "中期", "value": 7518 },
+    { "term": "長期", "value": 7158 }
+  ]
+}
+
